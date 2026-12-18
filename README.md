@@ -1,218 +1,52 @@
-# 🧠 AI-Powered Therapy Dialogue Generator
+# Simulated therapy dialogue generation
 
-[![Run in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mmjsk0805/full-dialogue-generation/blob/main/llama3_server.ipynb)
+This prototype uses Llama 3.1 8B Instruct to continue a scripted conversation between a patient and a therapist. A local Flask app sends a PDF guide and a CSV of opening turns to a model running in Google Colab. The browser downloads the continuation as a CSV.
 
-This is a full-stack Flask web application and Google Colab-compatible notebook that generates realistic, empathetic therapy dialogues using Meta’s `LLaMA 3.1 8B Instruct` model. The app allows users to upload a therapy guide (PDF) and a starter dialogue (CSV), and it completes the conversation in a natural, therapist-guided format.
+[Open the Colab notebook](https://colab.research.google.com/github/jadenmoon27/full-dialogue-generation/blob/main/llama3_server.ipynb) · [Example guide](examples/Section_5_Enhancing_Motivation.pdf) · [Starter dialogue](examples/Formatted_Dialogue_CSV.csv) · [Example output screenshot](screenshots/resultDialogue.png)
 
----
+**Scope.** This is a demonstration of prompt construction and file handling. It has no clinical validation. Use only synthetic conversations and public materials. Both files leave your computer, and the notebook exposes an unauthenticated endpoint through ngrok.
 
-## 📌 Overview
+## How it works
 
-This project supports research and training in mental health by simulating full therapist–patient sessions. It’s designed for psychologists, researchers, and developers who want to experiment with AI-generated therapeutic conversations grounded in expert-authored source material.
+1. [`run.py`](run.py) serves the [upload form](templates/index.html). The `/generate` route in [`generate.py`](generate.py) forwards both files to Colab.
+2. [`llama3_server.ipynb`](llama3_server.ipynb) extracts the PDF text and reads the `Patient` and `Therapist` columns in row order. It includes the guide and starter turns in a single prompt.
+3. The model generates up to 512 new tokens. The notebook pairs each therapist turn with the next patient reply and returns `generated_dialogue.csv` with columns `Patient,Therapist`.
 
----
+**Check speaker labels before interpreting the output.** The parser assumes the therapist speaks first and each nonempty line is one turn. It leaves the patient cell blank for a final unpaired therapist turn. If the model changes order or uses multiple lines per turn, the columns may be misaligned.
 
-## 🚀 How to Run the App
+## Run the demo
 
-This project uses a hybrid setup:
+### 1. Start the model in Colab
 
-- The **language model runs on Google Colab** (with GPU support)
-- The **Flask web interface runs locally** and sends requests to the Colab server
+Use a private copy of the notebook with a CUDA GPU and enough memory for the model and prompt. You need access to [the model on Hugging Face](https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct), a [Hugging Face read token](https://huggingface.co/settings/tokens) and an [ngrok authtoken](https://dashboard.ngrok.com/).
 
----
+Run the cells in order. Enter each token at its hidden prompt. Keep the server cell running and copy the complete HTTPS URL printed after `COLAB_BACKEND_URL`, including the final `/generate`.
 
-### 🔐 Step 1: Hugging Face Authentication
+### 2. Connect the local app
 
-To access the gated `meta-llama/Llama-3.1-8B-Instruct` model:
+From the repository root, create a virtual environment. The local app only needs the packages imported by `run.py` and `generate.py`. The original demo used Python 3.10.
 
-1. Visit: [https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct](https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct)  
-   → Click **“Access repository”** and wait for approval.
-
-2. In Colab, authenticate:
-
-   ```python
-   from huggingface_hub import login
-   login()
-   ```
-
-3. Paste your [Hugging Face access token](https://huggingface.co/settings/tokens) when prompted.
-
-Without this, loading the model will result in a 401 error.
-
----
-
-### 🌐 Step 2: ngrok Authentication (for URL tunneling)
-
-To expose the Flask server from Colab:
-
-1. Sign up or log in at: [https://dashboard.ngrok.com](https://dashboard.ngrok.com)
-
-2. Copy your personal authtoken from the dashboard.
-
-3. In Colab, register your token:
-   ```python
-   !ngrok config add-authtoken YOUR_NGROK_TOKEN_HERE
-   ```
-
-This will allow your server to be publicly accessible via a temporary `ngrok` URL.
-
----
-
-### ⚙️ Step 3: Launch the App
-
-1. Open [`llama3_server.ipynb`](https://colab.research.google.com/github/mmjsk0805/full-dialogue-generation/blob/main/llama3_server.ipynb) in Colab.
-
-2. Run all cells.  
-   This will:
-
-   - Load the model
-   - Start a Flask API server
-   - Print an `ngrok` URL like `https://abc123.ngrok-free.app`
-
-3. Copy that URL and paste it into both of the following files in your local repo:
-
-   - `routes.py`
-   - `generate.py`
-
-   ```python
-   LLM_ENDPOINT = "https://abc123.ngrok-free.app/generate"
-   ```
-
-4. In your local terminal:
-
-   ```bash
-   python run.py
-   ```
-
-5. Visit `http://127.0.0.1:5000` in your browser to use the app.
-
----
-
-## 🧪 Example Input Files
-
-You can test the app using the same files shown in the screenshots:
-
-- 📄 [Therapy Guide PDF](examples/Section_5_Enhancing_Motivation.pdf)
-- 💬 [Starter Dialogue CSV](examples/Formatted_Dialogue_CSV.csv)
-
-Upload both in the web app or Colab notebook to generate a complete therapy session.
-
----
-
-## 📁 Project Structure
-
-```
-.
-├── run.py                   # Starts local Flask server
-├── generate.py             # Sends prompt to Colab model endpoint
-├── routes.py               # Handles upload and frontend routing
-├── llama3_server.ipynb     # Google Colab backend server
-├── templates/
-│   └── index.html          # File upload UI
-├── examples/               # Sample input files (PDF, CSV)
-├── screenshots/            # App preview images
-├── outputs/                # Generated dialogues
-├── requirements.txt
-└── README.md
+```bash
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install Flask requests pandas PyPDF2
 ```
 
----
+In the same terminal, substitute the URL printed by your current notebook session. The app requires an HTTPS endpoint ending in `/generate`.
 
-## 📤 Output Format
-
-The output is saved and returned as a downloadable CSV, like:
-
-```csv
-Patient,Therapist
-I've been anxious constantly.,Can you describe when you feel it the most?
-Mostly when I wake up.,That’s a common trigger—how do your mornings start?
-...
+```bash
+export COLAB_BACKEND_URL="https://YOUR-TUNNEL.ngrok-free.app/generate"
+python run.py
 ```
 
----
+### 3. Generate and inspect a continuation
 
-## 🧠 Prompt Design
+Open [the local app](http://127.0.0.1:5000/), select the [PDF](examples/Section_5_Enhancing_Motivation.pdf) and [CSV](examples/Formatted_Dialogue_CSV.csv), and submit the form. The local server overwrites `generated_dialogue.csv` in the repository root on each successful request. The browser also downloads a copy.
 
-The core of this app is the structured prompt passed to the LLaMA model:
+[View the empty form](screenshots/startpage.png) · [View the form with files selected](screenshots/startpage2.png)
 
-```text
-You are a professional therapist. Based on the following therapy guide and ongoing dialogue, continue the conversation empathetically and realistically.
+Stop the local server and disconnect the Colab runtime when you finish. For each new tunnel, update `COLAB_BACKEND_URL` and restart the local app.
 
---- Therapy Guide ---
-{book_text}
+## License
 
---- Conversation so far ---
-{starter_dialogue}
-
---- Continue the conversation starting as Therapist. Respond with realistic alternating lines between Patient and Therapist until a natural stopping point. ---
-```
-
----
-
-## 🖼️ Screenshots
-
-### 🔹 Upload Interface
-
-Users upload a therapy guide and starter dialogue.
-
-![Start Page](screenshots/startpage.png)
-
----
-
-### 🔹 After Upload
-
-Files are processed and sent to the model for generation.
-
-![Upload Complete](screenshots/startpage2.png)
-
----
-
-### 🔹 Output Result
-
-The user receives a downloadable CSV of the generated conversation.
-
-![Generated CSV Preview](screenshots/resultDialogue.png)
-
----
-
-## ⚙️ GPU vs CPU Notes
-
-If you're using a GPU (recommended), use:
-
-```python
-inputs = tokenizer(prompt, return_tensors="pt").to("cuda")
-```
-
-On a CPU-only setup (e.g. some Colab environments), replace with:
-
-```python
-inputs = tokenizer(prompt, return_tensors="pt").to("cpu")
-```
-
----
-
-## 🛠️ Future Improvements
-
-- [ ] Add automatic GPU/CPU fallback
-- [ ] Live chatbot interface with memory
-- [ ] Style customization (e.g., CBT, DBT, motivational)
-- [ ] Hugging Face Spaces deployment
-- [ ] Human-in-the-loop editing and scoring
-
----
-
-## ⚠️ Compatibility Disclaimer
-
-This app was tested on a specific setup (Python 3.10, GPU-enabled Colab, macOS local server).  
-While it should work broadly, **you may need to tweak environment variables or dependencies** on different machines.
-
-The focus of this repo is to **share the architecture, model interface, and user experience design**, not to guarantee cross-platform deployment.
-
-Feel free to open an issue or contact me if you run into trouble—I’m happy to help!
-
----
-
-## 📜 License
-
-MIT License  
-© 2025 [Jaden Moon](https://github.com/mmjsk0805)
+MIT License · © 2025 [Jaden Moon](https://github.com/jadenmoon27)
